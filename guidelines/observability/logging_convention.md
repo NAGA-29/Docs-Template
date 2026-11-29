@@ -11,6 +11,7 @@ OpenTelemetry (OTel) ログデータモデル・Semantic Conventions を主軸�
 | v0.2       | 2026年6月25日 | エラー系を OTel 準拠の `exception.*` に変更（旧 `error.*`）／`trace_id` の根拠説明を OTel non-OTLP 形式に訂正／メッセージコードと運用手順書連携（§7）を追加／補足運用ルール（§8）を追加 | @NAGA-29 |
 | v0.3       | 2026年6月26日 | ログの種別と適用範囲（§2）を新設。認証/監査/バッチのフィールド群、種別ディスクリミネータ event.category を追加。以降の章を繰り下げ                                                      | @NAGA-29 |
 | v0.4       | 2026年6月28日 | フラット原則の理由をバックエンド非依存の構造的根拠に改訂。冒頭前提を「Collector 層がバックエンド適合を担う」に変更。§1 原則 #1 の理由を更新                                             | @NAGA-29 |
+| v0.5       | 2026年11月29日 | メッセージコードのキーを `message.code` → `event.code`（ECS 定義済み）に改名。値を持つ `message` の子キーとなり、ネスト展開時に文字列とオブジェクトが衝突するため | @NAGA-29 |
 
 ---
 
@@ -48,7 +49,7 @@ OpenTelemetry (OTel) ログデータモデル・Semantic Conventions を主軸�
 | アクセスログ（エッジ） | 全 HTTP トラフィックの素の記録                    | nginx / apache / LB    | `web`                       | `http.*`, `url.path`, `client.address`, `user_agent.original`             | INFO        | 短〜中                         |
 | アクセスログ（アプリ） | 業務文脈付きのリクエスト記録                      | アプリのミドルウェア層 | `web`                       | 上記 + `trace_id`, `user.id`, `http.route`, `duration_ms`                 | INFO        | 中                             |
 | 操作ログ（アプリログ） | ビジネスイベントの記録                            | アプリ                 | ドメインに応じて            | `event.name`, ドメイン固有値                                              | INFO        | 中                             |
-| エラーログ             | 例外・処理失敗                                    | アプリ / FW            | （`event.outcome=failure`） | `exception.*`, `message.code`                                             | ERROR       | 中                             |
+| エラーログ             | 例外・処理失敗                                    | アプリ / FW            | （`event.outcome=failure`） | `exception.*`, `event.code`                                               | ERROR       | 中                             |
 | 認証 / ログインログ    | 認証イベント（成功/失敗/ログアウト/トークン発行） | 認証層                 | `authentication`            | `auth.method`, `auth.event`, `event.outcome`, `user.id`, `client.address` | INFO / WARN | **長期・改ざん防止・閲覧制限** |
 | 監査ログ（Audit）      | 誰が・いつ・何を変更したか                        | アプリ                 | `audit`                     | `actor.id`, `action`, `target.type`, `target.id`, 変更前後                | INFO        | **長期・WORM・閲覧制限**       |
 | バッチログ             | バッチ実行の開始/終了/進行/件数                   | バッチ                 | `process`                   | `batch.job_id`, `batch.stats.*`, `duration_ms`                            | INFO        | 中                             |
@@ -76,13 +77,15 @@ OpenTelemetry (OTel) ログデータモデル・Semantic Conventions を主軸�
 | `level`           | string                | ログレベル文字列                                                                                             | `INFO`                     |
 | `severity_number` | int                   | OTel 数値スケール（§6参照）。ロガーが出せない場合は Collector 側で `level` から補完してよい                  | `9`                        |
 | `message`         | string                | 人間可読の本文（変数を埋め込まず固定文言に寄せる）                                                           | `request completed`        |
-| `message.code`    | string                | 運用手順書と紐づく一意なメッセージコード。**WARN 以上に付与**（INFO は不要）。詳細は §8                      | `PAYMENT-003`              |
+| `event.code`      | string                | 運用手順書と紐づく一意なメッセージコード。**WARN 以上に付与**（INFO は不要）。詳細は §8                      | `PAYMENT-003`              |
 | `service.name`    | string                | サービス名                                                                                                   | `motionginko-api`          |
 | `service.version` | string                | デプロイ識別（リリース相関に必須）                                                                           | `1.4.2`                    |
 | `env`             | string                | 環境                                                                                                         | `prod` / `stg` / `dev`     |
 | `event.category`  | string                | **ログ種別ディスクリミネータ**（§2）。`web` / `authentication` / `audit` / `process` 等                      | `web`                      |
-| `schema.version`  | string                | このログ規約のバージョン                                                                                     | `0.4`                      |
+| `schema.version`  | string                | このログ規約のバージョン                                                                                     | `0.5`                      |
 
+> **`event.code` の命名について（v0.5〜）**：旧 `message.code` は廃止。`message` は値（文字列）を持つフィールドのため、その子キーを作ると Collector でネスト展開した際に `message` が文字列とオブジェクトの両方となり、ES のマッピングエラー等で取り込みに失敗する。**値を持つフィールドの配下に子フィールドを作らない**（ECS の命名ルール）を本規約でも守る。
+>
 > **`timestamp` の意味について**：`@` 接頭辞（ECS の `@timestamp`）はクオート必須で事故のもとになるため採用しない。素の `timestamp` を使うが、意味は **「イベント発生時刻（オリジンクロック）」に固定** する。
 > 収集時刻・取り込み時刻が必要になった場合は `timestamp` に混ぜず、以下の予約キーを使う（普段は出力不要）。
 >
@@ -293,25 +296,25 @@ JSON ログでは OTel の non-OTLP ログ形式に従い `trace_id` / `span_id`
 通常（アプリのアクセスログ）:
 
 ```json
-{"timestamp":"2026-06-26T04:21:09.123Z","level":"INFO","severity_number":9,"message":"request completed","service.name":"motionginko-api","service.version":"1.4.2","env":"prod","event.category":"web","schema.version":"0.4","trace_id":"a1b2c3","span_id":"d4e5f6","http.request.method":"GET","http.route":"/motions/{id}","http.response.status_code":200,"duration_ms":42.7,"user.id":"u_123"}
+{"timestamp":"2026-06-26T04:21:09.123Z","level":"INFO","severity_number":9,"message":"request completed","service.name":"motionginko-api","service.version":"1.4.2","env":"prod","event.category":"web","schema.version":"0.5","trace_id":"a1b2c3","span_id":"d4e5f6","http.request.method":"GET","http.route":"/motions/{id}","http.response.status_code":200,"duration_ms":42.7,"user.id":"u_123"}
 ```
 
-エラー（`exception.*` のみ実ネスト2層を許容。WARN 以上は `message.code` を付与）:
+エラー（`exception.*` のみ実ネスト2層を許容。WARN 以上は `event.code` を付与）:
 
 ```json
-{"timestamp":"2026-06-26T04:22:00.001Z","level":"ERROR","severity_number":17,"message":"failed to load motion","message.code":"MOTION-404","service.name":"motionginko-api","service.version":"1.4.2","env":"prod","event.category":"web","schema.version":"0.4","trace_id":"a1b2c3","http.route":"/motions/{id}","http.response.status_code":500,"event.outcome":"failure","exception":{"type":"NotFoundError","message":"motion not found","stack_trace":"..."}}
+{"timestamp":"2026-06-26T04:22:00.001Z","level":"ERROR","severity_number":17,"message":"failed to load motion","event.code":"MOTION-404","service.name":"motionginko-api","service.version":"1.4.2","env":"prod","event.category":"web","schema.version":"0.5","trace_id":"a1b2c3","http.route":"/motions/{id}","http.response.status_code":500,"event.outcome":"failure","exception":{"type":"NotFoundError","message":"motion not found","stack_trace":"..."}}
 ```
 
 認証ログ（ログイン失敗）:
 
 ```json
-{"timestamp":"2026-06-26T04:23:11.500Z","level":"WARN","severity_number":13,"message":"login failed","message.code":"AUTH-LOGIN-001","service.name":"auth-service","service.version":"2.0.1","env":"prod","event.category":"authentication","schema.version":"0.4","trace_id":"b2c3d4","auth.method":"password","auth.event":"login_failed","event.outcome":"failure","user.id":"u_123","client.address":"203.0.113.5"}
+{"timestamp":"2026-06-26T04:23:11.500Z","level":"WARN","severity_number":13,"message":"login failed","event.code":"AUTH-LOGIN-001","service.name":"auth-service","service.version":"2.0.1","env":"prod","event.category":"authentication","schema.version":"0.5","trace_id":"b2c3d4","auth.method":"password","auth.event":"login_failed","event.outcome":"failure","user.id":"u_123","client.address":"203.0.113.5"}
 ```
 
 監査ログ（更新操作）:
 
 ```json
-{"timestamp":"2026-06-26T04:24:00.000Z","level":"INFO","severity_number":9,"message":"resource updated","service.name":"motionginko-api","service.version":"1.4.2","env":"prod","event.category":"audit","schema.version":"0.4","trace_id":"c3d4e5","actor.id":"u_123","action":"update","target.type":"motion","target.id":"m_456"}
+{"timestamp":"2026-06-26T04:24:00.000Z","level":"INFO","severity_number":9,"message":"resource updated","service.name":"motionginko-api","service.version":"1.4.2","env":"prod","event.category":"audit","schema.version":"0.5","trace_id":"c3d4e5","actor.id":"u_123","action":"update","target.type":"motion","target.id":"m_456"}
 ```
 
 ## 12. 参考リンク
