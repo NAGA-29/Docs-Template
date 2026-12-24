@@ -3,7 +3,7 @@
 ## 位置付け
 - **目的**: 個々の重要な技術・設計判断とその背景、選択肢、影響範囲を時系列で記録し、意思決定を透明化する。
 - **対象**: システム構造や運用に中長期的影響を与える決定（例: 新フレームワーク導入、データストア切替、運用体制の大幅変更）。
-- **更新タイミング**: 決定が下された直後。既存ADRの決定を変える場合は新しいADRを起票し、旧ADRのステータスを「Superseded by ADR-NNNN」に更新する（採択済みADRの本文は書き換えない）。
+- **更新タイミング**: 決定が下された直後。既存ADRの決定を変える場合は新しいADRを起票し、旧ADRの Front Matter の `status` を `superseded` に更新し、新ADRの `supersedes` に旧ADRの `id` を書く（採択済みADRの本文は書き換えない）。
 
 ## ドキュメントとの役割分担
 - **Architecture.md**: 現時点で採用しているアーキテクチャの全体像と理由を俯瞰的に説明する「設計憲章」。ADRで確定した決定のうち現在有効なものを統合的に反映する。
@@ -25,16 +25,26 @@
 
 ### ステータス
 
-| ステータス | 意味 |
+ステータスは Front Matter の `status` に小文字で書く。
+
+| status | 意味 |
 |---|---|
-| Proposed | 提案中。レビュー・合意形成中 |
-| Accepted | 採択。現在有効な決定 |
-| Rejected | 検討の結果、採用しなかった（記録として残す） |
-| Deprecated | 廃止。後継の決定はない |
-| Superseded by ADR-NNNN | 別のADRに置き換えられた |
+| proposed | 提案中。レビュー・合意形成中 |
+| accepted | 採択。現在有効な決定 |
+| rejected | 検討の結果、採用しなかった（記録として残す） |
+| deprecated | 廃止。後継の決定はない |
+| superseded | 別のADRに置き換えられた（置換先ADRの `supersedes` にこのADRの `id` が書かれる） |
+
+### Front Matter（SHIORI 同期）
+
+ADR は冒頭に YAML Front Matter を持つ。メタデータの正は Front Matter であり、本文の文書情報表に重複して書かない。
+
+- 必須: `id`（推奨 `<PREFIX>-ADR-<連番3桁>`、`project + id` で一意）/ `project`（小文字 slug）/ `title` / `status`
+- 任意: `tags` / `supersedes` / `created_at` / `authors` / `systems` / `affects`（`{type: path|component|system, target}` の配列）
+- SHIORI へ同期するリポジトリでは、`docs/adr/` 配下の Markdown はすべて同期・検証の対象になる。索引（README）やガイドラインなど ADR でない文書は `docs/adr/` の外に置くこと（索引は SHIORI 側が担う）。
 
 
 ## 運用ヒント
-- ADRは `docs/adr/ADR-NNNN-short-title.md` のように4桁の連番で管理し、`docs/adr/README.md` で一覧（番号・タイトル・ステータス）を索引化する。
-- Architecture.md は最新の全体像を保つため、採択済みADRの要約を定期的に取り込み、現状と乖離したADRは Superseded として整理する。
+- ADRは `docs/adr/NNNN-short-title.md` のように連番で管理する。一覧・検索は SHIORI が担うため、`docs/adr/` の中に索引やガイドラインを置かない。
+- Architecture.md は最新の全体像を保つため、採択済みADRの要約を定期的に取り込み、現状と乖離したADRは `superseded` として整理する。
 - 大きな変更を計画する際は、先にドラフトADRを作成して検討材料を可視化し、合意形成後にステータスを更新すると運用が楽になる。

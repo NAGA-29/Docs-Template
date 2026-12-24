@@ -1,29 +1,44 @@
+---
+# --- 必須（SHIORI 同期用。メタデータの正はこの Front Matter） ---
+id: XXX-ADR-000          # 推奨形式: <PREFIX>-ADR-<連番3桁>。project + id で一意
+project: your-project    # 小文字 slug（64 文字以内）
+title: 決定内容を一文で表すタイトル
+status: proposed         # proposed / accepted / rejected / deprecated / superseded
+
+# --- 任意 ---
+tags:
+  - architecture
+supersedes: null         # 置き換える ADR の id（自分自身は不可）
+created_at: YYYY-MM-DD
+authors: [your-name]
+systems: [your-project]  # この決定の対象システム
+affects: []              # 影響範囲。{type: path|component|system, target: "..."} の配列
+---
+
 # ADR-NNNN: [決定内容を表す短いタイトル]
 
 > この文書は、アーキテクチャや技術に関する **1つの重要な決定** と、その背景・検討した選択肢・結果を記録するために使用する。
 > 「なぜこうなっているのか」を、後から参加した人や将来の自分が辿れるようにすることが目的である。
 >
 > - 1ファイルにつき1決定。ファイル名は `ADR-NNNN-short-title.md`（例: `ADR-0007-use-postgresql.md`）。
-> - **採択（Accepted）後は本文を書き換えない**。決定を変える場合は新しい ADR を作成し、旧 ADR のステータスを `Superseded by ADR-NNNN` に更新する。
+> - **採択（Accepted）後は本文を書き換えない**。決定を変える場合は新しい ADR を作成し、旧 ADR の Front Matter の `status` を `superseded` に更新し、新 ADR の `supersedes` に旧 ADR の `id` を書く。
 > - 運用ルールは [ADRガイドライン](../../guidelines/documentation/adr_guideline.md) を参照。
 
 ---
 
 ## 文書情報
 
+ADR番号・タイトル・ステータス・起票日は冒頭の Front Matter が正であり、ここには重複して書かない。
+以下は Front Matter に無い項目のみを記載する。
+
 | 項目 | 内容 |
 |---|---|
-| ADR番号 | ADR-NNNN |
-| タイトル |  |
-| ステータス | Proposed（提案中） / Accepted（採択） / Rejected（却下） / Deprecated（廃止） / Superseded by ADR-NNNN（置換） |
-| 起票日 | YYYY-MM-DD |
 | 決定日 | YYYY-MM-DD |
-| 起票者 |  |
 | 決定者 | 決定に責任を持つ人 |
 | 協議先 | 意見を求めた人・チーム（双方向） |
 | 共有先 | 決定後に周知する人・チーム（一方向） |
 | 関連チケット |  |
-| 関連ADR | 置換元 / 置換先 / 依存する ADR |
+| 関連ADR | 依存する ADR（置換関係は Front Matter の `supersedes` に書く） |
 
 ## 1. 背景と課題
 
@@ -135,5 +150,5 @@
 
 | 日付 | 変更内容 | 変更者 |
 |---|---|---|
-| YYYY-MM-DD | 起票（Proposed） |  |
-| YYYY-MM-DD | 採択（Accepted） |  |
+| YYYY-MM-DD | 起票（proposed） |  |
+| YYYY-MM-DD | 採択（accepted） |  |
